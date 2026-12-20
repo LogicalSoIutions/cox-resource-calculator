@@ -40,7 +40,6 @@ class CoxResourcePanel extends PluginPanel
 	private final JPanel roomsBox = card();
 	private final JPanel potionTable = new JPanel(new GridBagLayout());
 	private final JPanel ingredientsBox = card();
-	private final JPanel notesBox = new JPanel();
 
 	private final NumberField levelSpinner = new NumberField(1, 1, 99, this::onLevelEdited);
 	private final Map<CoxPotion, NumberField> wantSpinners = new EnumMap<>(CoxPotion.class);
@@ -78,11 +77,6 @@ class CoxResourcePanel extends PluginPanel
 		add(heading("Ingredients to gather"));
 		add(ingredientsBox);
 
-		notesBox.setLayout(new BoxLayout(notesBox, BoxLayout.Y_AXIS));
-		notesBox.setOpaque(false);
-		notesBox.setAlignmentX(LEFT_ALIGNMENT);
-		notesBox.setBorder(new EmptyBorder(6, 2, 0, 0));
-		add(notesBox);
 
 		setRaid(null, true);
 	}
@@ -233,7 +227,6 @@ class CoxResourcePanel extends PluginPanel
 		}
 		PotionCalculator.Plan plan = PotionCalculator.plan(want, dropped);
 
-		boolean tooLow = false;
 		for (CoxPotion p : CoxPotion.values())
 		{
 			PotionTier tier = p.bestTier(level);
@@ -252,7 +245,6 @@ class CoxResourcePanel extends PluginPanel
 			brew.setText(String.valueOf(n));
 			if (n > 0 && tier == null)
 			{
-				tooLow = true;
 				brew.setForeground(BAD);
 				brew.setToolTipText("Needs Herblore " + p.getLevelMinus());
 			}
@@ -288,24 +280,6 @@ class CoxResourcePanel extends PluginPanel
 		if (!any)
 		{
 			ingredientsBox.add(small("Nothing to gather yet. Set how many potions you want.", MUTED));
-		}
-
-		notesBox.removeAll();
-		if (tooLow)
-		{
-			notesBox.add(small("Red: your Herblore level is too low to brew it.", BAD));
-		}
-		if (plan.getBrew().get(CoxPotion.OVERLOAD) > 0)
-		{
-			notesBox.add(small("Brew includes the elder, twisted and kodai for overloads.", MUTED));
-			if (CoxPotion.OVERLOAD.bestTier(level) == PotionTier.PLUS)
-			{
-				notesBox.add(small("Overload (+) needs (+) elder, twisted and kodai.", MUTED));
-			}
-		}
-		if (resources != null)
-		{
-			notesBox.add(small("Raid drops are (+). Chance drops aren't counted.", MUTED));
 		}
 
 		revalidate();
