@@ -103,7 +103,6 @@ class CoxResourcePanel extends PluginPanel
 			{
 				dropsBox.add(muted("Vanguards: 1/3 chance of an overload."));
 			}
-			dropsBox.add(muted("Herbs come from the farming rooms."));
 		}
 
 		revalidate();
