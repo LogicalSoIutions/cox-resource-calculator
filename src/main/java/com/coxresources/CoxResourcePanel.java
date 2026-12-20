@@ -4,14 +4,12 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.GridLayout;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
@@ -93,7 +91,7 @@ class CoxResourcePanel extends PluginPanel
 
 			if (resources.getTotals().isEmpty())
 			{
-				dropsBox.add(muted("No potion drops in this layout."));
+				dropsBox.add(muted("No potions drop in this layout."));
 			}
 			for (Map.Entry<String, RaidResources.Range> e : resources.getTotals().entrySet())
 			{
@@ -149,31 +147,7 @@ class CoxResourcePanel extends PluginPanel
 			p.add(row(ing.getDisplayName(), s));
 		}
 
-		JPanel buttons = new JPanel(new GridLayout(1, 2, 4, 0));
-		buttons.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
-		JButton fill = new JButton("Fill from raid");
-		fill.setToolTipText("Set the secondaries to the guaranteed amounts from this raid");
-		fill.addActionListener(e -> fillFromRaid());
-		JButton clear = new JButton("Clear");
-		clear.addActionListener(e -> stockSpinners.forEach((ing, s) -> s.setValue(ing == Ingredient.GOURD_VIAL ? 20 : 0)));
-		buttons.add(fill);
-		buttons.add(clear);
-		buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
-		p.add(Box.createVerticalStrut(4));
-		p.add(buttons);
 		return p;
-	}
-
-	private void fillFromRaid()
-	{
-		if (resources == null)
-		{
-			return;
-		}
-		stockSpinners.get(Ingredient.STINKHORN).setValue(resources.min(Ingredient.STINKHORN));
-		stockSpinners.get(Ingredient.ENDARKENED_JUICE).setValue(resources.min(Ingredient.ENDARKENED_JUICE));
-		stockSpinners.get(Ingredient.CICELY).setValue(resources.min(Ingredient.CICELY));
 	}
 
 	private void recalc()

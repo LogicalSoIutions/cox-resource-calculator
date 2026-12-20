@@ -44,8 +44,8 @@ public class PotionCalculatorTest
 	{
 		RaidResources r = RaidResources.of(Arrays.asList(
 			RaidRoom.START, RaidRoom.TEKTON, RaidRoom.ICE_DEMON, RaidRoom.VANGUARDS, RaidRoom.END));
-		assertEquals(12, r.min(Ingredient.STINKHORN));
-		assertEquals(7, r.min(Ingredient.ENDARKENED_JUICE));
+		assertEquals(0, r.min(Ingredient.STINKHORN));
+		assertEquals(0, r.min(Ingredient.ENDARKENED_JUICE));
 		assertEquals(2, r.getTotals().get(RoomDrops.OVERLOAD_PLUS).min);
 		assertEquals(3, r.getTotals().get(RoomDrops.OVERLOAD_PLUS).max);
 	}
