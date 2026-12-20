@@ -11,23 +11,29 @@ import org.junit.Test;
 public class PotionCalculatorTest
 {
 	@Test
-	public void overloadsThenLeftovers()
+	public void planSubtractsDropsAndBuildsOverloads()
 	{
-		Map<Ingredient, Integer> s = new EnumMap<>(Ingredient.class);
-		s.put(Ingredient.GOLPAR, 10);
-		s.put(Ingredient.NOXIFER, 5);
-		s.put(Ingredient.BUCHU, 4);
-		s.put(Ingredient.STINKHORN, 12);
-		s.put(Ingredient.CICELY, 5);
-		s.put(Ingredient.ENDARKENED_JUICE, 7);
-		s.put(Ingredient.GOURD_VIAL, 20);
+		Map<CoxPotion, Integer> want = new EnumMap<>(CoxPotion.class);
+		want.put(CoxPotion.OVERLOAD, 4);
+		want.put(CoxPotion.REVITALISATION, 3);
+		want.put(CoxPotion.TWISTED, 1);
+		Map<CoxPotion, Integer> dropped = new EnumMap<>(CoxPotion.class);
+		dropped.put(CoxPotion.OVERLOAD, 2);
+		dropped.put(CoxPotion.REVITALISATION, 5);
+		dropped.put(CoxPotion.TWISTED, 2);
+		dropped.put(CoxPotion.ELDER, 1);
 
-		PotionCalculator.Result r = PotionCalculator.calculate(s);
-		assertEquals(3, r.getOverloads());
-		assertEquals(1, (int) r.getLeftover().get(Ingredient.GOLPAR));
-		assertEquals(10, (int) r.getMaxAlone().get(CoxPotion.ELDER));
-		assertEquals(4, (int) r.getMaxFromLeftover().get(CoxPotion.REVITALISATION));
-		assertEquals(2, (int) r.getMaxFromLeftover().get(CoxPotion.PRAYER_ENHANCE));
+		PotionCalculator.Plan plan = PotionCalculator.plan(want, dropped);
+		assertEquals(2, (int) plan.getBrew().get(CoxPotion.OVERLOAD));
+		assertEquals(0, (int) plan.getBrew().get(CoxPotion.REVITALISATION));
+		// 2 overloads: 1 spare dropped elder, 1 spare dropped twisted, no kodai
+		assertEquals(1, (int) plan.getBrew().get(CoxPotion.ELDER));
+		assertEquals(1, (int) plan.getBrew().get(CoxPotion.TWISTED));
+		assertEquals(2, (int) plan.getBrew().get(CoxPotion.KODAI));
+		assertEquals(4, (int) plan.getIngredients().get(Ingredient.GOLPAR));
+		assertEquals(2, (int) plan.getIngredients().get(Ingredient.NOXIFER));
+		assertEquals(4, (int) plan.getIngredients().get(Ingredient.GOURD_VIAL));
+		assertEquals(2, (int) plan.getIngredients().get(Ingredient.ENDARKENED_JUICE));
 	}
 
 	@Test

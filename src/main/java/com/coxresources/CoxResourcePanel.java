@@ -32,7 +32,7 @@ class CoxResourcePanel extends PluginPanel
 	private final JPanel resultsBox = section();
 
 	private final JSpinner levelSpinner = spinner(1, 1, 99);
-	private final Map<Ingredient, JSpinner> stockSpinners = new EnumMap<>(Ingredient.class);
+	private final Map<CoxPotion, JSpinner> wantSpinners = new EnumMap<>(CoxPotion.class);
 
 	private RaidResources resources;
 	private boolean levelEdited;
@@ -66,6 +66,7 @@ class CoxResourcePanel extends PluginPanel
 		if (rooms == null || rooms.isEmpty())
 		{
 			resources = null;
+			recalc();
 			layoutBox.add(muted("Enter a raid to scout it."));
 
 			dropsBox.add(muted("No raid scouted yet."));
@@ -73,6 +74,7 @@ class CoxResourcePanel extends PluginPanel
 		else
 		{
 			resources = RaidResources.of(rooms);
+			recalc();
 			if (!ordered)
 			{
 				layoutBox.add(muted("Rooms found (order unknown):"));
@@ -138,71 +140,79 @@ class CoxResourcePanel extends PluginPanel
 			recalc();
 		});
 
-		for (Ingredient ing : Ingredient.values())
+		p.add(Box.createVerticalStrut(4));
+		p.add(sub("How many potions do you want?"));
+		for (CoxPotion pot : CoxPotion.values())
 		{
-			JSpinner s = spinner(ing == Ingredient.GOURD_VIAL ? 20 : 0, 0, 999);
+			JSpinner s = spinner(0, 0, 99);
 			s.addChangeListener(e -> recalc());
-			stockSpinners.put(ing, s);
-			p.add(row(ing.getDisplayName(), s));
+			wantSpinners.put(pot, s);
+			p.add(row(pot.getDisplayName(), s));
 		}
-
 		return p;
 	}
 
 	private void recalc()
 	{
 		int level = (Integer) levelSpinner.getValue();
-		Map<Ingredient, Integer> stock = new EnumMap<>(Ingredient.class);
-		stockSpinners.forEach((ing, s) -> stock.put(ing, (Integer) s.getValue()));
-		PotionCalculator.Result result = PotionCalculator.calculate(stock);
-
-		resultsBox.removeAll();
-		resultsBox.add(sub("Best tier and most you can make"));
+		Map<CoxPotion, Integer> want = new EnumMap<>(CoxPotion.class);
+		Map<CoxPotion, Integer> dropped = new EnumMap<>(CoxPotion.class);
 		for (CoxPotion p : CoxPotion.values())
 		{
+			want.put(p, (Integer) wantSpinners.get(p).getValue());
+			dropped.put(p, resources == null ? 0 : resources.dropped(p));
+		}
+		PotionCalculator.Plan plan = PotionCalculator.plan(want, dropped);
+
+		resultsBox.removeAll();
+		resultsBox.add(sub("You need to brew"));
+		boolean any = false;
+		for (CoxPotion p : CoxPotion.values())
+		{
+			int n = plan.getBrew().get(p);
+			if (n == 0)
+			{
+				continue;
+			}
+			any = true;
 			PotionTier tier = p.bestTier(level);
 			if (tier == null)
 			{
-				resultsBox.add(row(p.getDisplayName(), "needs " + p.getLevelMinus(), BAD));
-				continue;
+				resultsBox.add(row(p.getDisplayName(), "needs lvl " + p.getLevelMinus(), BAD));
 			}
-			int n = result.getMaxAlone().get(p);
-			String recipe = p == CoxPotion.OVERLOAD
-				? "Noxifer + elder, twisted, kodai"
-				: p.getHerb().getDisplayName() + " + " + p.getSecondary().getDisplayName();
-			JPanel r = row(p.nameWithTier(tier), "x" + n, n > 0 ? GOOD : MUTED);
-			r.setToolTipText(p.getEffect() + ": " + recipe + tierLevels(p));
-			resultsBox.add(r);
+			else
+			{
+				JPanel r = row(p.nameWithTier(tier), "x" + n, GOOD);
+				r.setToolTipText(p.getEffect() + tierLevels(p));
+				resultsBox.add(r);
+			}
+		}
+		if (!any)
+		{
+			resultsBox.add(muted("Nothing. The raid drops cover it."));
 		}
 
 		resultsBox.add(Box.createVerticalStrut(8));
-		resultsBox.add(sub("Overloads first, then leftovers"));
-		PotionTier ovlTier = CoxPotion.OVERLOAD.bestTier(level);
-		if (ovlTier == null)
+		resultsBox.add(sub("Ingredients needed"));
+		if (plan.getIngredients().isEmpty())
 		{
-			resultsBox.add(muted("Overloads need Herblore " + CoxPotion.OVERLOAD.getLevelMinus() + "."));
+			resultsBox.add(muted("None."));
 		}
-		else
+		for (Ingredient ing : Ingredient.values())
 		{
-			resultsBox.add(row(CoxPotion.OVERLOAD.nameWithTier(ovlTier), "x" + result.getOverloads(), GOOD));
-			if (ovlTier == PotionTier.PLUS)
-			{
-				resultsBox.add(muted("Overload (+) needs (+) elder, twisted, kodai."));
-			}
-		}
-		for (CoxPotion p : CoxPotion.values())
-		{
-			if (p == CoxPotion.OVERLOAD || p.bestTier(level) == null)
-			{
-				continue;
-			}
-			int n = result.getMaxFromLeftover().get(p);
+			int n = plan.getIngredients().getOrDefault(ing, 0);
 			if (n > 0)
 			{
-				resultsBox.add(row("  then " + p.nameWithTier(p.bestTier(level)), "up to " + n, Color.WHITE));
+				resultsBox.add(row(ing.getDisplayName(), "x" + n, Color.WHITE));
 			}
 		}
-		resultsBox.add(muted("Leftover potions share herbs; pick a mix."));
+
+		PotionTier ovl = CoxPotion.OVERLOAD.bestTier(level);
+		if (plan.getBrew().get(CoxPotion.OVERLOAD) > 0 && ovl == PotionTier.PLUS)
+		{
+			resultsBox.add(Box.createVerticalStrut(4));
+			resultsBox.add(muted("Overload (+) needs (+) elder, twisted, kodai."));
+		}
 
 		resultsBox.revalidate();
 		resultsBox.repaint();

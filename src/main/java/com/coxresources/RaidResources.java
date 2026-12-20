@@ -49,6 +49,13 @@ public class RaidResources
 		return res;
 	}
 
+	/** guaranteed (+) drops of this potion */
+	public int dropped(CoxPotion potion)
+	{
+		Range r = totals.get(potion.getDisplayName() + PotionTier.PLUS.getSuffix());
+		return r == null ? 0 : r.min;
+	}
+
 	public int min(Ingredient ingredient)
 	{
 		Range r = totals.get(ingredient.getDisplayName());

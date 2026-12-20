@@ -5,85 +5,59 @@ import java.util.Map;
 import lombok.Value;
 
 /**
- * Works out how many of each CoX potion a set of ingredients can make.
+ * Works out what you still have to brew, and the ingredients for it, to end up with
+ * the potions you want after counting what the raid drops.
  */
 public final class PotionCalculator
 {
 	@Value
-	public static class Result
+	public static class Plan
 	{
-		/** most of each potion you could make if you spent everything on it alone */
-		Map<CoxPotion, Integer> maxAlone;
-		/** overloads made first; the rest is what is left after them */
-		int overloads;
-		Map<Ingredient, Integer> leftover;
-		/** most of each potion from the leftovers after the overloads */
-		Map<CoxPotion, Integer> maxFromLeftover;
+		/** potions to brew yourself, including elder/twisted/kodai that go into overloads */
+		Map<CoxPotion, Integer> brew;
+		Map<Ingredient, Integer> ingredients;
 	}
 
 	private PotionCalculator()
 	{
 	}
 
-	public static Result calculate(Map<Ingredient, Integer> stock)
+	public static Plan plan(Map<CoxPotion, Integer> want, Map<CoxPotion, Integer> dropped)
 	{
-		Map<CoxPotion, Integer> alone = maxEach(stock);
-
-		int overloads = maxOverloads(stock);
-		Map<Ingredient, Integer> left = new EnumMap<>(stock);
-		if (overloads > 0)
-		{
-			left.merge(Ingredient.GOLPAR, -3 * overloads, Integer::sum);
-			left.merge(Ingredient.STINKHORN, -overloads, Integer::sum);
-			left.merge(Ingredient.CICELY, -overloads, Integer::sum);
-			left.merge(Ingredient.ENDARKENED_JUICE, -overloads, Integer::sum);
-			left.merge(Ingredient.NOXIFER, -overloads, Integer::sum);
-			left.merge(Ingredient.GOURD_VIAL, -3 * overloads, Integer::sum);
-		}
-
-		return new Result(alone, overloads, left, maxEach(left));
-	}
-
-	static int maxOverloads(Map<Ingredient, Integer> s)
-	{
-		return Math.max(0, min(
-			get(s, Ingredient.GOLPAR) / 3,
-			get(s, Ingredient.GOURD_VIAL) / 3,
-			get(s, Ingredient.STINKHORN),
-			get(s, Ingredient.CICELY),
-			get(s, Ingredient.ENDARKENED_JUICE),
-			get(s, Ingredient.NOXIFER)));
-	}
-
-	private static Map<CoxPotion, Integer> maxEach(Map<Ingredient, Integer> s)
-	{
-		Map<CoxPotion, Integer> out = new EnumMap<>(CoxPotion.class);
+		Map<CoxPotion, Integer> brew = new EnumMap<>(CoxPotion.class);
 		for (CoxPotion p : CoxPotion.values())
 		{
-			if (p == CoxPotion.OVERLOAD)
-			{
-				out.put(p, maxOverloads(s));
-			}
-			else
-			{
-				out.put(p, Math.max(0, min(get(s, p.getHerb()), get(s, p.getSecondary()), get(s, Ingredient.GOURD_VIAL))));
-			}
+			brew.put(p, Math.max(0, get(want, p) - get(dropped, p)));
 		}
-		return out;
-	}
 
-	private static int get(Map<Ingredient, Integer> s, Ingredient i)
-	{
-		return s.getOrDefault(i, 0);
-	}
-
-	private static int min(int... v)
-	{
-		int m = Integer.MAX_VALUE;
-		for (int x : v)
+		// each overload brewed eats one elder, twisted and kodai; use spare dropped ones first
+		int overloads = brew.get(CoxPotion.OVERLOAD);
+		for (CoxPotion part : new CoxPotion[]{CoxPotion.ELDER, CoxPotion.TWISTED, CoxPotion.KODAI})
 		{
-			m = Math.min(m, x);
+			int spare = Math.max(0, get(dropped, part) - get(want, part));
+			brew.merge(part, Math.max(0, overloads - spare), Integer::sum);
 		}
-		return m;
+
+		Map<Ingredient, Integer> ing = new EnumMap<>(Ingredient.class);
+		for (CoxPotion p : CoxPotion.values())
+		{
+			int n = brew.get(p);
+			if (n == 0)
+			{
+				continue;
+			}
+			ing.merge(p.getHerb(), n, Integer::sum);
+			if (p.getSecondary() != null)
+			{
+				ing.merge(p.getSecondary(), n, Integer::sum);
+				ing.merge(Ingredient.GOURD_VIAL, n, Integer::sum);
+			}
+		}
+		return new Plan(brew, ing);
+	}
+
+	private static int get(Map<CoxPotion, Integer> m, CoxPotion p)
+	{
+		return m.getOrDefault(p, 0);
 	}
 }
