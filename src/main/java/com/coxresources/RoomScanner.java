@@ -11,7 +11,6 @@ import net.runelite.api.Point;
 import net.runelite.api.Scene;
 import net.runelite.api.Tile;
 import net.runelite.api.gameval.ObjectID;
-import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.plugins.raids.RaidRoom;
 
 /**
@@ -19,7 +18,6 @@ import net.runelite.client.plugins.raids.RaidRoom;
  * Unlike the Raids plugin it doesn't need to match one of a fixed list of known layouts,
  * so it still works when that plugin logs "Could not find layout match".
  */
-@Slf4j
 final class RoomScanner
 {
 	private RoomScanner()
@@ -98,7 +96,6 @@ final class RoomScanner
 		}
 
 		CollisionData[] collision = client.getCollisionMaps();
-		logDebug(slots, collision, slotX, slotY, lobbyIndex);
 		List<Floor> out = new ArrayList<>();
 		for (int floor = 0; floor < 2; floor++)
 		{
@@ -127,36 +124,6 @@ final class RoomScanner
 			}
 		}
 		return out;
-	}
-
-	private static String lastDebug;
-
-	private static void logDebug(InstanceTemplates[] slots, CollisionData[] collision, int[] slotX, int[] slotY, int lobby)
-	{
-		StringBuilder sb = new StringBuilder("lobby=" + lobby + " slots=");
-		for (int i = 0; i < 16; i++)
-		{
-			sb.append(i).append(':').append(slots[i] == null ? "-" : slots[i].name().replace("RAIDS_", "")).append(' ');
-		}
-		sb.append(" edges=");
-		for (int i = 0; i < 16; i++)
-		{
-			int local = i % PER_PLANE;
-			if (local % PER_ROW < PER_ROW - 1)
-			{
-				sb.append(i).append('-').append(i + 1).append('=').append(connection(i, i + 1, collision, slotX, slotY)).append(' ');
-			}
-			if (local < PER_ROW)
-			{
-				sb.append(i).append('|').append(i + PER_ROW).append('=').append(connection(i, i + PER_ROW, collision, slotX, slotY)).append(' ');
-			}
-		}
-		String msg = sb.toString();
-		if (!msg.equals(lastDebug))
-		{
-			lastDebug = msg;
-			log.info("CoX scan {}", msg);
-		}
 	}
 
 	private static int planeOf(int slot)

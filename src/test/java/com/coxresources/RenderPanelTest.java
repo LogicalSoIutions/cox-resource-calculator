@@ -2,7 +2,6 @@ package com.coxresources;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.util.Arrays;
 import java.util.Map;
 import javax.imageio.ImageIO;
 import org.junit.Test;
@@ -19,8 +18,7 @@ public class RenderPanelTest
 		}
 		CoxResourcePanel p = new CoxResourcePanel();
 		p.setDetectedHerbloreLevel(99);
-		p.setRaid(Arrays.asList(new Floor(ChallengeMode.FLOORS.get(0), true), new Floor(ChallengeMode.FLOORS.get(1), false),
-			new Floor(ChallengeMode.FLOORS.get(2), false)), true);
+		p.setRaid(ChallengeMode.FLOORS, true);
 		java.lang.reflect.Field f = CoxResourcePanel.class.getDeclaredField("wantSpinners");
 		f.setAccessible(true);
 		@SuppressWarnings("unchecked")

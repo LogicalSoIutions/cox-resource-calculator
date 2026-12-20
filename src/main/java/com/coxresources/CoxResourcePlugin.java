@@ -93,22 +93,25 @@ public class CoxResourcePlugin extends Plugin
 		}
 		wasInRaid = true;
 
+		boolean cm = client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE) != 0;
+		if (cm)
+		{
+			if (!shownCm)
+			{
+				showFloors(ChallengeMode.FLOORS, true);
+			}
+			return;
+		}
+
 		Raid raid = currentRaid();
 		List<Floor> floors = raid != null && raid.getLayout() != null
 			? splitFloors(orderedRooms(raid))
 			// Raids plugin couldn't solve this layout; find the rooms ourselves
 			: RoomScanner.scan(client);
 
-		boolean cm = client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE) != 0;
-		if (cm)
+		if (ChallengeMode.matchesFullRaid(floors))
 		{
-			// CM has a fixed third floor the grid scan can't see; fill floors we couldn't read
-			List<Floor> full = new ArrayList<>();
-			for (int f = 0; f < ChallengeMode.FLOORS.size(); f++)
-			{
-				full.add(f < floors.size() && f < 2 ? floors.get(f) : new Floor(ChallengeMode.FLOORS.get(f), false));
-			}
-			floors = full;
+			floors = ChallengeMode.FLOORS;
 		}
 
 		if (floors.isEmpty() || worseThanShown(floors))
@@ -203,6 +206,7 @@ public class CoxResourcePlugin extends Plugin
 		panel = null;
 		navButton = null;
 		shownFloors = null;
+		shownCm = false;
 		wasInRaid = false;
 	}
 
