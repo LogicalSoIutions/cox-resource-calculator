@@ -37,7 +37,7 @@ class CoxResourcePanel extends PluginPanel
 	private static final Color ROW_ALT = new Color(0x2a2a2a);
 
 	private final JLabel status = new JLabel();
-	private boolean colorRooms = true;
+	private final CoxResourceConfig config;
 	private List<Floor> currentFloors;
 	private boolean currentCm;
 	private final JPanel roomsBox = card();
@@ -54,8 +54,9 @@ class CoxResourcePanel extends PluginPanel
 	private boolean levelEdited;
 	private boolean settingLevel;
 
-	CoxResourcePanel()
+	CoxResourcePanel(CoxResourceConfig config)
 	{
+		this.config = config;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setBorder(new EmptyBorder(10, 10, 10, 10));
 
@@ -84,13 +85,9 @@ class CoxResourcePanel extends PluginPanel
 		setRaid(null, false);
 	}
 
-	void setColorRooms(boolean enabled)
+	void refreshRoomColors()
 	{
-		if (colorRooms != enabled)
-		{
-			colorRooms = enabled;
-			setRaid(currentFloors, currentCm);
-		}
+		setRaid(currentFloors, currentCm);
 	}
 
 	void setRaid(List<Floor> floors, boolean challengeMode)
@@ -391,26 +388,27 @@ class CoxResourcePanel extends PluginPanel
 		String tooltip;
 		if (room == RaidRoom.UNKNOWN_COMBAT || room == RaidRoom.UNKNOWN_PUZZLE)
 		{
-			background = ColorScheme.DARK_GRAY_COLOR;
+			background = config.unknownRoomColor();
 			tooltip = "Room drops unknown";
 		}
 		else if (room == RaidRoom.GUARDIANS || room == RaidRoom.SHAMANS || room == RaidRoom.MYSTICS)
 		{
-			background = new Color(0x503762);
+			background = config.seedRoomColor();
 			tooltip = "Drops buchu, golpar and noxifer seeds";
 		}
 		else if (!RoomDrops.forRoom(room).isEmpty())
 		{
-			background = new Color(0x3d4a2c);
+			background = config.potionRoomColor();
 			tooltip = "Drops potions";
 		}
 		else
 		{
-			background = new Color(0x2d455d);
+			background = config.otherRoomColor();
 			tooltip = "No potion or seed drops";
 		}
-		l.setBackground(colorRooms ? background : ColorScheme.DARK_GRAY_COLOR);
-		l.setForeground(Color.WHITE);
+		l.setBackground(background);
+		int brightness = 299 * background.getRed() + 587 * background.getGreen() + 114 * background.getBlue();
+		l.setForeground(brightness >= 140000 ? Color.BLACK : Color.WHITE);
 		l.setBorder(new EmptyBorder(2, 6, 2, 6));
 		l.setToolTipText(tooltip);
 		return l;

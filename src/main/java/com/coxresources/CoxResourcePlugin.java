@@ -67,7 +67,7 @@ public class CoxResourcePlugin extends Plugin
 			{
 				if (panel != null)
 				{
-					panel.setColorRooms(config.colorRooms());
+					panel.refreshRoomColors();
 				}
 			});
 		}
@@ -84,8 +84,7 @@ public class CoxResourcePlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		panel = new CoxResourcePanel();
-		panel.setColorRooms(config.colorRooms());
+		panel = new CoxResourcePanel(config);
 		navButton = NavigationButton.builder()
 			.tooltip("CoX Resource Calculator")
 			.icon(icon())

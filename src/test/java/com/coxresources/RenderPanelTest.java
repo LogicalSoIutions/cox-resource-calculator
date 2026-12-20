@@ -16,7 +16,7 @@ public class RenderPanelTest
 		{
 			return;
 		}
-		CoxResourcePanel p = new CoxResourcePanel();
+		CoxResourcePanel p = new CoxResourcePanel(new CoxResourceConfig() {});
 		p.setDetectedHerbloreLevel(99);
 		p.setRaid(ChallengeMode.FLOORS, true);
 		java.lang.reflect.Field f = CoxResourcePanel.class.getDeclaredField("wantSpinners");
