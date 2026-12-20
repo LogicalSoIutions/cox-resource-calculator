@@ -11,7 +11,7 @@ import net.runelite.api.Point;
 import net.runelite.api.Scene;
 import net.runelite.api.Tile;
 import net.runelite.api.gameval.ObjectID;
-import lombok.Value;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.plugins.raids.RaidRoom;
 
 /**
@@ -19,6 +19,7 @@ import net.runelite.client.plugins.raids.RaidRoom;
  * Unlike the Raids plugin it doesn't need to match one of a fixed list of known layouts,
  * so it still works when that plugin logs "Could not find layout match".
  */
+@Slf4j
 final class RoomScanner
 {
 	private RoomScanner()
@@ -31,15 +32,6 @@ final class RoomScanner
 	private static final int PER_ROW = 4;
 	private static final int PER_PLANE = 8;
 
-	@Value
-	static class Result
-	{
-		List<RaidRoom> rooms;
-		/** true if every floor's path through its rooms could be worked out */
-		boolean ordered;
-	}
-
-	private static final Result EMPTY = new Result(new ArrayList<>(), true);
 
 	/**
 	 * Reads the 16 room slots of the raid grid (2 floors x 2 rows x 4), the same way the
@@ -47,25 +39,25 @@ final class RoomScanner
 	 * Then it orders each floor by finding the path from its start room to its end room,
 	 * using the walls between rooms when more than one path fits.
 	 */
-	static Result scan(Client client)
+	static List<Floor> scan(Client client)
 	{
 		Scene scene = client.getScene();
 		int[][][] chunks = client.getInstanceTemplateChunks();
 		if (scene == null || chunks == null)
 		{
-			return EMPTY;
+			return new ArrayList<>();
 		}
 		Tile[][][] tiles = scene.getTiles();
 
 		Point base = findLobbyBase(tiles[LOBBY_PLANE]);
 		if (base == null)
 		{
-			return EMPTY;
+			return new ArrayList<>();
 		}
 		Integer lobbyIndex = findLobbyIndex(tiles[LOBBY_PLANE], base);
 		if (lobbyIndex == null)
 		{
-			return EMPTY;
+			return new ArrayList<>();
 		}
 
 		int baseX = lobbyIndex % PER_ROW;
@@ -106,30 +98,65 @@ final class RoomScanner
 		}
 
 		CollisionData[] collision = client.getCollisionMaps();
-		List<RaidRoom> out = new ArrayList<>();
-		boolean ordered = true;
+		logDebug(slots, collision, slotX, slotY, lobbyIndex);
+		List<Floor> out = new ArrayList<>();
 		for (int floor = 0; floor < 2; floor++)
 		{
 			List<Integer> path = solveFloor(slots, floor * PER_PLANE, collision, slotX, slotY);
+			boolean ordered = path != null;
 			if (path == null)
 			{
-				ordered = false;
 				path = new ArrayList<>();
 				for (int i = floor * PER_PLANE; i < (floor + 1) * PER_PLANE; i++)
 				{
 					path.add(i);
 				}
 			}
+			List<RaidRoom> rooms = new ArrayList<>();
 			for (int i : path)
 			{
 				RaidRoom room = toRoom(slots[i]);
 				if (room != null)
 				{
-					out.add(room);
+					rooms.add(room);
 				}
 			}
+			if (!rooms.isEmpty())
+			{
+				out.add(new Floor(rooms, ordered));
+			}
 		}
-		return new Result(out, ordered);
+		return out;
+	}
+
+	private static String lastDebug;
+
+	private static void logDebug(InstanceTemplates[] slots, CollisionData[] collision, int[] slotX, int[] slotY, int lobby)
+	{
+		StringBuilder sb = new StringBuilder("lobby=" + lobby + " slots=");
+		for (int i = 0; i < 16; i++)
+		{
+			sb.append(i).append(':').append(slots[i] == null ? "-" : slots[i].name().replace("RAIDS_", "")).append(' ');
+		}
+		sb.append(" edges=");
+		for (int i = 0; i < 16; i++)
+		{
+			int local = i % PER_PLANE;
+			if (local % PER_ROW < PER_ROW - 1)
+			{
+				sb.append(i).append('-').append(i + 1).append('=').append(connection(i, i + 1, collision, slotX, slotY)).append(' ');
+			}
+			if (local < PER_ROW)
+			{
+				sb.append(i).append('|').append(i + PER_ROW).append('=').append(connection(i, i + PER_ROW, collision, slotX, slotY)).append(' ');
+			}
+		}
+		String msg = sb.toString();
+		if (!msg.equals(lastDebug))
+		{
+			lastDebug = msg;
+			log.info("CoX scan {}", msg);
+		}
 	}
 
 	private static int planeOf(int slot)

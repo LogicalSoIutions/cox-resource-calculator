@@ -8,6 +8,7 @@ import java.awt.GridLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.plugins.raids.RaidRoom;
-import net.runelite.client.plugins.raids.RoomType;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
@@ -78,13 +78,13 @@ class CoxResourcePanel extends PluginPanel
 		add(ingredientsBox);
 
 
-		setRaid(null, true);
+		setRaid(null, false);
 	}
 
-	void setRaid(List<RaidRoom> rooms, boolean ordered)
+	void setRaid(List<Floor> floors, boolean challengeMode)
 	{
 		roomsBox.removeAll();
-		if (rooms == null || rooms.isEmpty())
+		if (floors == null || floors.isEmpty())
 		{
 			resources = null;
 			status.setText("Not in a raid");
@@ -93,25 +93,33 @@ class CoxResourcePanel extends PluginPanel
 		}
 		else
 		{
-			resources = RaidResources.of(rooms);
-			status.setText(ordered ? "Raid scouted" : "Raid scouted · room order unknown");
+			List<RaidRoom> all = new ArrayList<>();
+			floors.forEach(f -> all.addAll(f.getRooms()));
+			resources = RaidResources.of(all);
+			status.setText(challengeMode ? "Challenge Mode" : "Raid scouted");
 			status.setForeground(GOOD);
 
-			JPanel chips = new JPanel(new GridLayout(0, 2, 4, 4));
-			chips.setOpaque(false);
-			chips.setAlignmentX(LEFT_ALIGNMENT);
-			int i = 1;
-			for (RaidRoom room : rooms)
+			for (int f = 0; f < floors.size(); f++)
 			{
-				RoomType t = room.getType();
-				if (t == RoomType.START || t == RoomType.END || t == RoomType.EMPTY)
+				Floor floor = floors.get(f);
+				if (f > 0)
 				{
-					continue;
+					roomsBox.add(Box.createVerticalStrut(6));
 				}
-				boolean drops = !RoomDrops.forRoom(room).isEmpty();
-				chips.add(chip((ordered ? i++ + ". " : "") + room.getName(), drops));
+				roomsBox.add(plain("Floor " + (f + 1) + (floor.isOrdered() ? "" : "  ·  order unknown"), MUTED));
+				roomsBox.add(Box.createVerticalStrut(3));
+
+				JPanel chips = new JPanel(new GridLayout(0, 2, 4, 4));
+				chips.setOpaque(false);
+				chips.setAlignmentX(LEFT_ALIGNMENT);
+				int i = 1;
+				for (RaidRoom room : floor.getRooms())
+				{
+					boolean drops = !RoomDrops.forRoom(room).isEmpty();
+					chips.add(chip((floor.isOrdered() ? i++ + ". " : "") + room.getName(), drops));
+				}
+				roomsBox.add(chips);
 			}
-			roomsBox.add(chips);
 		}
 		recalc();
 		revalidate();

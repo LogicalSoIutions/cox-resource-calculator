@@ -22,7 +22,6 @@ import net.runelite.client.plugins.raids.RaidsPlugin;
 import net.runelite.client.plugins.raids.Raid;
 import net.runelite.client.plugins.raids.RaidRoom;
 import net.runelite.client.plugins.raids.events.RaidReset;
-import net.runelite.client.plugins.raids.events.RaidScouted;
 import net.runelite.client.plugins.raids.solver.Room;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
@@ -49,9 +48,8 @@ public class CoxResourcePlugin extends Plugin
 	private PluginManager pluginManager;
 
 	private CoxResourcePanel panel;
-	private Raid shownRaid;
-	private List<RaidRoom> shownRooms;
-	private boolean shownOrdered;
+	private List<Floor> shownFloors;
+	private boolean shownCm;
 	private boolean wasInRaid;
 	private NavigationButton navButton;
 
@@ -88,7 +86,7 @@ public class CoxResourcePlugin extends Plugin
 		{
 			if (wasInRaid)
 			{
-				show(null);
+				showFloors(null, false);
 			}
 			wasInRaid = false;
 			return;
@@ -96,29 +94,81 @@ public class CoxResourcePlugin extends Plugin
 		wasInRaid = true;
 
 		Raid raid = currentRaid();
-		if (raid != null && raid.getLayout() != null)
+		List<Floor> floors = raid != null && raid.getLayout() != null
+			? splitFloors(orderedRooms(raid))
+			// Raids plugin couldn't solve this layout; find the rooms ourselves
+			: RoomScanner.scan(client);
+
+		boolean cm = client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE) != 0;
+		if (cm)
 		{
-			if (raid != shownRaid)
+			// CM has a fixed third floor the grid scan can't see; fill floors we couldn't read
+			List<Floor> full = new ArrayList<>();
+			for (int f = 0; f < ChallengeMode.FLOORS.size(); f++)
 			{
-				show(raid);
+				full.add(f < floors.size() && f < 2 ? floors.get(f) : new Floor(ChallengeMode.FLOORS.get(f), false));
 			}
-			return;
+			floors = full;
 		}
 
-		// Raids plugin couldn't solve this layout; find the rooms ourselves
-		RoomScanner.Result scan = RoomScanner.scan(client);
-		List<RaidRoom> rooms = scan.getRooms();
-		if (rooms.isEmpty() || (shownOrdered && !scan.isOrdered() && shownRooms != null
-			&& shownRooms.size() == rooms.size() && shownRooms.containsAll(rooms)))
+		if (floors.isEmpty() || worseThanShown(floors))
 		{
-			// nothing loaded, or same rooms with less known: keep what we showed
 			return;
 		}
-		if (!rooms.equals(shownRooms) || scan.isOrdered() != shownOrdered)
+		if (!floors.equals(shownFloors) || cm != shownCm)
 		{
-			shownRaid = null;
-			showRooms(rooms, scan.isOrdered());
+			showFloors(floors, cm);
 		}
+	}
+
+	/** same rooms as shown, but fewer floors with a known order (e.g. part of the map unloaded) */
+	private boolean worseThanShown(List<Floor> floors)
+	{
+		if (shownFloors == null || shownFloors.size() != floors.size())
+		{
+			return false;
+		}
+		int knownNow = 0;
+		int knownShown = 0;
+		for (int i = 0; i < floors.size(); i++)
+		{
+			List<RaidRoom> a = floors.get(i).getRooms();
+			List<RaidRoom> b = shownFloors.get(i).getRooms();
+			if (a.size() != b.size() || !a.containsAll(b))
+			{
+				return false;
+			}
+			knownNow += floors.get(i).isOrdered() ? 1 : 0;
+			knownShown += shownFloors.get(i).isOrdered() ? 1 : 0;
+		}
+		return knownNow < knownShown;
+	}
+
+	/** splits the Raids plugin's ordered rooms into floors at each end room */
+	private static List<Floor> splitFloors(List<RaidRoom> rooms)
+	{
+		List<Floor> floors = new ArrayList<>();
+		List<RaidRoom> cur = new ArrayList<>();
+		for (RaidRoom r : rooms)
+		{
+			if (r == RaidRoom.END)
+			{
+				if (!cur.isEmpty())
+				{
+					floors.add(new Floor(cur, true));
+				}
+				cur = new ArrayList<>();
+			}
+			else if (r != RaidRoom.START && r != RaidRoom.EMPTY)
+			{
+				cur.add(r);
+			}
+		}
+		if (!cur.isEmpty())
+		{
+			floors.add(new Floor(cur, true));
+		}
+		return floors;
 	}
 
 	private Raid currentRaid()
@@ -133,21 +183,15 @@ public class CoxResourcePlugin extends Plugin
 		return null;
 	}
 
-	private void show(Raid raid)
+	private void showFloors(List<Floor> floors, boolean cm)
 	{
-		shownRaid = raid;
-		showRooms(raid == null ? null : orderedRooms(raid), true);
-	}
-
-	private void showRooms(List<RaidRoom> rooms, boolean ordered)
-	{
-		shownRooms = rooms;
-		shownOrdered = ordered;
+		shownFloors = floors;
+		shownCm = cm;
 		SwingUtilities.invokeLater(() ->
 		{
 			if (panel != null)
 			{
-				panel.setRaid(rooms, ordered);
+				panel.setRaid(floors, cm);
 			}
 		});
 	}
@@ -158,21 +202,14 @@ public class CoxResourcePlugin extends Plugin
 		clientToolbar.removeNavigation(navButton);
 		panel = null;
 		navButton = null;
-		shownRaid = null;
-		shownRooms = null;
+		shownFloors = null;
 		wasInRaid = false;
-	}
-
-	@Subscribe
-	public void onRaidScouted(RaidScouted event)
-	{
-		show(event.getRaid());
 	}
 
 	@Subscribe
 	public void onRaidReset(RaidReset event)
 	{
-		show(null);
+		showFloors(null, false);
 	}
 
 	@Subscribe

@@ -5,7 +5,6 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.Map;
 import javax.imageio.ImageIO;
-import net.runelite.client.plugins.raids.RaidRoom;
 import org.junit.Test;
 
 public class RenderPanelTest
@@ -20,8 +19,8 @@ public class RenderPanelTest
 		}
 		CoxResourcePanel p = new CoxResourcePanel();
 		p.setDetectedHerbloreLevel(99);
-		p.setRaid(Arrays.asList(RaidRoom.START, RaidRoom.TEKTON, RaidRoom.SCAVENGERS, RaidRoom.VASA, RaidRoom.FARMING,
-			RaidRoom.ICE_DEMON, RaidRoom.VANGUARDS, RaidRoom.MUTTADILES, RaidRoom.THIEVING, RaidRoom.END), true);
+		p.setRaid(Arrays.asList(new Floor(ChallengeMode.FLOORS.get(0), true), new Floor(ChallengeMode.FLOORS.get(1), false),
+			new Floor(ChallengeMode.FLOORS.get(2), false)), true);
 		java.lang.reflect.Field f = CoxResourcePanel.class.getDeclaredField("wantSpinners");
 		f.setAccessible(true);
 		@SuppressWarnings("unchecked")
