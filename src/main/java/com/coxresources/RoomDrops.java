@@ -37,11 +37,6 @@ public final class RoomDrops
 	static final List<String> ORDER = List.of(STINK, JUICE, CICELY,
 		OVERLOAD_PLUS, ELDER_PLUS, TWISTED_PLUS, KODAI_PLUS, REVIT_PLUS, ENHANCE_PLUS, AID_PLUS);
 
-	/**
-	 * Scavenger beasts respawn, so their drops are per kill. Each kill rolls twice at 2/18
-	 * for a secondary, and a hit gives all three secondaries together.
-	 */
-	public static final double SCAV_SECONDARY_CHANCE = 1 - Math.pow(16 / 18d, 2);
 
 	private static Drop d(String item, int n)
 	{
