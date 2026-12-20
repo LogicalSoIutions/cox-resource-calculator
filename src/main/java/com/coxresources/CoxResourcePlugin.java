@@ -10,11 +10,15 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.events.StatChanged;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.PluginManager;
+import net.runelite.client.plugins.raids.RaidsPlugin;
 import net.runelite.client.plugins.raids.Raid;
 import net.runelite.client.plugins.raids.RaidRoom;
 import net.runelite.client.plugins.raids.events.RaidReset;
@@ -41,7 +45,12 @@ public class CoxResourcePlugin extends Plugin
 	@Inject
 	private ClientToolbar clientToolbar;
 
+	@Inject
+	private PluginManager pluginManager;
+
 	private CoxResourcePanel panel;
+	private Raid shownRaid;
+	private boolean wasInRaid;
 	private NavigationButton navButton;
 
 	@Override
@@ -65,25 +74,77 @@ public class CoxResourcePlugin extends Plugin
 		});
 	}
 
+	/**
+	 * The Raids plugin only posts RaidScouted when it scouts, so a plugin started mid-raid
+	 * would miss it. Poll its current raid instead, and clear when we leave the chambers.
+	 */
+	@Subscribe
+	public void onGameTick(GameTick tick)
+	{
+		boolean inRaid = client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) == 1;
+		if (!inRaid)
+		{
+			if (wasInRaid)
+			{
+				show(null);
+			}
+			wasInRaid = false;
+			return;
+		}
+		wasInRaid = true;
+
+		Raid raid = currentRaid();
+		if (raid != null && raid != shownRaid)
+		{
+			show(raid);
+		}
+	}
+
+	private Raid currentRaid()
+	{
+		for (Plugin p : pluginManager.getPlugins())
+		{
+			if (p instanceof RaidsPlugin && pluginManager.isPluginActive(p))
+			{
+				return ((RaidsPlugin) p).getRaid();
+			}
+		}
+		return null;
+	}
+
+	private void show(Raid raid)
+	{
+		shownRaid = raid;
+		List<RaidRoom> rooms = raid == null ? null : orderedRooms(raid);
+		SwingUtilities.invokeLater(() ->
+		{
+			if (panel != null)
+			{
+				panel.setRaid(rooms);
+			}
+		});
+	}
+
 	@Override
 	protected void shutDown()
 	{
 		clientToolbar.removeNavigation(navButton);
 		panel = null;
 		navButton = null;
+		shownRaid = null;
+		wasInRaid = false;
 	}
 
 	@Subscribe
 	public void onRaidScouted(RaidScouted event)
 	{
-		List<RaidRoom> rooms = orderedRooms(event.getRaid());
-		SwingUtilities.invokeLater(() -> panel.setRaid(rooms));
+		show(event.getRaid());
 	}
 
 	@Subscribe
 	public void onRaidReset(RaidReset event)
 	{
-		SwingUtilities.invokeLater(() -> panel.setRaid(null));
+		show(null);
 	}
 
 	@Subscribe
