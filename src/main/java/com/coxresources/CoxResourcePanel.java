@@ -56,11 +56,11 @@ class CoxResourcePanel extends PluginPanel
 		add(Box.createVerticalStrut(6));
 		add(resultsBox);
 
-		setRaid(null);
+		setRaid(null, true);
 		recalc();
 	}
 
-	void setRaid(List<RaidRoom> rooms)
+	void setRaid(List<RaidRoom> rooms, boolean ordered)
 	{
 		layoutBox.removeAll();
 		dropsBox.removeAll();
@@ -69,12 +69,16 @@ class CoxResourcePanel extends PluginPanel
 		{
 			resources = null;
 			layoutBox.add(muted("Enter a raid to scout it."));
-			layoutBox.add(muted("Needs the core Raids plugin on."));
+
 			dropsBox.add(muted("No raid scouted yet."));
 		}
 		else
 		{
 			resources = RaidResources.of(rooms);
+			if (!ordered)
+			{
+				layoutBox.add(muted("Rooms found (order unknown):"));
+			}
 			int i = 1;
 			for (RaidRoom room : rooms)
 			{
@@ -82,7 +86,7 @@ class CoxResourcePanel extends PluginPanel
 				{
 					continue;
 				}
-				JLabel l = new JLabel(i++ + ". " + room.getName() + "  ·  " + room.getType().getName());
+				JLabel l = new JLabel((ordered ? i++ + ". " : "• ") + room.getName() + "  ·  " + room.getType().getName());
 				l.setForeground(dropsFrom(room) ? Color.WHITE : MUTED);
 				layoutBox.add(l);
 			}

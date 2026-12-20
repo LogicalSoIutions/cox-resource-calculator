@@ -50,6 +50,8 @@ public class CoxResourcePlugin extends Plugin
 
 	private CoxResourcePanel panel;
 	private Raid shownRaid;
+	private List<RaidRoom> shownRooms;
+	private boolean shownOrdered;
 	private boolean wasInRaid;
 	private NavigationButton navButton;
 
@@ -94,9 +96,20 @@ public class CoxResourcePlugin extends Plugin
 		wasInRaid = true;
 
 		Raid raid = currentRaid();
-		if (raid != null && raid != shownRaid)
+		if (raid != null && raid.getLayout() != null)
 		{
-			show(raid);
+			if (raid != shownRaid)
+			{
+				show(raid);
+			}
+			return;
+		}
+
+		// Raids plugin couldn't solve this layout; find the rooms ourselves
+		List<RaidRoom> rooms = RoomScanner.scan(client);
+		if (!rooms.isEmpty() && (shownOrdered || !rooms.equals(shownRooms)))
+		{
+			showRooms(rooms, false);
 		}
 	}
 
@@ -115,12 +128,18 @@ public class CoxResourcePlugin extends Plugin
 	private void show(Raid raid)
 	{
 		shownRaid = raid;
-		List<RaidRoom> rooms = raid == null ? null : orderedRooms(raid);
+		showRooms(raid == null ? null : orderedRooms(raid), true);
+	}
+
+	private void showRooms(List<RaidRoom> rooms, boolean ordered)
+	{
+		shownRooms = rooms;
+		shownOrdered = ordered;
 		SwingUtilities.invokeLater(() ->
 		{
 			if (panel != null)
 			{
-				panel.setRaid(rooms);
+				panel.setRaid(rooms, ordered);
 			}
 		});
 	}
@@ -132,6 +151,7 @@ public class CoxResourcePlugin extends Plugin
 		panel = null;
 		navButton = null;
 		shownRaid = null;
+		shownRooms = null;
 		wasInRaid = false;
 	}
 
