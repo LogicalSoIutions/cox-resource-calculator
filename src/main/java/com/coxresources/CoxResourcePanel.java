@@ -115,10 +115,9 @@ class CoxResourcePanel extends PluginPanel
 				int i = 1;
 				for (RaidRoom room : floor.getRooms())
 				{
-					boolean drops = !RoomDrops.forRoom(room).isEmpty();
 					String name = room == RaidRoom.UNKNOWN_COMBAT ? "? Combat"
 						: room == RaidRoom.UNKNOWN_PUZZLE ? "? Puzzle" : room.getName();
-					chips.add(chip((floor.isOrdered() ? i++ + ". " : "") + name, drops));
+					chips.add(chip((floor.isOrdered() ? i++ + ". " : "") + name, room));
 				}
 				roomsBox.add(chips);
 			}
@@ -369,15 +368,37 @@ class CoxResourcePanel extends PluginPanel
 		return l;
 	}
 
-	private static JLabel chip(String text, boolean highlight)
+	private static JLabel chip(String text, RaidRoom room)
 	{
 		JLabel l = new JLabel(text);
 		l.setFont(FontManager.getRunescapeSmallFont());
 		l.setOpaque(true);
-		l.setBackground(highlight ? new Color(0x3d4a2c) : ColorScheme.DARK_GRAY_COLOR);
-		l.setForeground(highlight ? Color.WHITE : MUTED);
+		Color background;
+		String tooltip;
+		if (room == RaidRoom.UNKNOWN_COMBAT || room == RaidRoom.UNKNOWN_PUZZLE)
+		{
+			background = ColorScheme.DARK_GRAY_COLOR;
+			tooltip = "Room drops unknown";
+		}
+		else if (room == RaidRoom.GUARDIANS || room == RaidRoom.SHAMANS || room == RaidRoom.MYSTICS)
+		{
+			background = new Color(0x503762);
+			tooltip = "Drops buchu, golpar and noxifer seeds";
+		}
+		else if (!RoomDrops.forRoom(room).isEmpty())
+		{
+			background = new Color(0x3d4a2c);
+			tooltip = "Drops potions";
+		}
+		else
+		{
+			background = new Color(0x2d455d);
+			tooltip = "No potion or seed drops";
+		}
+		l.setBackground(background);
+		l.setForeground(Color.WHITE);
 		l.setBorder(new EmptyBorder(2, 6, 2, 6));
-		l.setToolTipText(highlight ? "Drops potions" : null);
+		l.setToolTipText(tooltip);
 		return l;
 	}
 }
