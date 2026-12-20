@@ -4,16 +4,22 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.plugins.raids.RaidRoom;
 import net.runelite.client.plugins.raids.RoomType;
@@ -23,16 +29,26 @@ import net.runelite.client.ui.PluginPanel;
 
 class CoxResourcePanel extends PluginPanel
 {
-	private static final Color MUTED = ColorScheme.LIGHT_GRAY_COLOR.darker();
+	private static final int MAX_WANT = 500;
+	private static final int TEXT_WIDTH = 170;
+	private static final Color MUTED = new Color(0x8a8a8a);
 	private static final Color GOOD = new Color(0x8fbc5a);
-	private static final Color BAD = new Color(0xc8625a);
+	private static final Color BAD = new Color(0xd9675d);
+	private static final Color ACCENT = ColorScheme.BRAND_ORANGE;
+	private static final Color CARD = ColorScheme.DARKER_GRAY_COLOR;
+	private static final Color ROW_ALT = new Color(0x2a2a2a);
 
-	private final JPanel layoutBox = section();
-	private final JPanel dropsBox = section();
-	private final JPanel resultsBox = section();
+	private final JLabel status = new JLabel();
+	private final JPanel roomsBox = card();
+	private final JPanel potionTable = new JPanel(new GridBagLayout());
+	private final JPanel ingredientsBox = card();
+	private final JPanel notesBox = new JPanel();
 
 	private final JSpinner levelSpinner = spinner(1, 1, 99);
 	private final Map<CoxPotion, JSpinner> wantSpinners = new EnumMap<>(CoxPotion.class);
+	private final Map<CoxPotion, JLabel> nameLabels = new EnumMap<>(CoxPotion.class);
+	private final Map<CoxPotion, JLabel> raidLabels = new EnumMap<>(CoxPotion.class);
+	private final Map<CoxPotion, JLabel> brewLabels = new EnumMap<>(CoxPotion.class);
 
 	private RaidResources resources;
 	private boolean levelEdited;
@@ -41,72 +57,71 @@ class CoxResourcePanel extends PluginPanel
 	CoxResourcePanel()
 	{
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-		setBorder(new EmptyBorder(8, 8, 8, 8));
+		setBorder(new EmptyBorder(10, 10, 10, 10));
 
-		add(header("Raid layout"));
-		add(layoutBox);
+		JLabel title = new JLabel("CoX Resources");
+		title.setFont(FontManager.getRunescapeBoldFont());
+		title.setForeground(Color.WHITE);
+		title.setAlignmentX(LEFT_ALIGNMENT);
+		add(title);
+		status.setFont(FontManager.getRunescapeSmallFont());
+		status.setAlignmentX(LEFT_ALIGNMENT);
+		add(status);
 		add(Box.createVerticalStrut(10));
-		add(header("Raid gives you"));
-		add(dropsBox);
+
+		add(heading("Rooms"));
+		add(roomsBox);
 		add(Box.createVerticalStrut(10));
-		add(header("Potion calculator"));
-		add(buildInputs());
-		add(Box.createVerticalStrut(6));
-		add(resultsBox);
+
+		add(heading("Potions"));
+		add(buildPotionCard());
+		add(Box.createVerticalStrut(10));
+
+		add(heading("Ingredients to gather"));
+		add(ingredientsBox);
+
+		notesBox.setLayout(new BoxLayout(notesBox, BoxLayout.Y_AXIS));
+		notesBox.setOpaque(false);
+		notesBox.setAlignmentX(LEFT_ALIGNMENT);
+		notesBox.setBorder(new EmptyBorder(6, 2, 0, 0));
+		add(notesBox);
 
 		setRaid(null, true);
-		recalc();
 	}
 
 	void setRaid(List<RaidRoom> rooms, boolean ordered)
 	{
-		layoutBox.removeAll();
-		dropsBox.removeAll();
-
+		roomsBox.removeAll();
 		if (rooms == null || rooms.isEmpty())
 		{
 			resources = null;
-			recalc();
-			layoutBox.add(muted("Enter a raid to scout it."));
-
-			dropsBox.add(muted("No raid scouted yet."));
+			status.setText("Not in a raid");
+			status.setForeground(MUTED);
+			roomsBox.add(small("Enter a raid to scout it.", MUTED));
 		}
 		else
 		{
 			resources = RaidResources.of(rooms);
-			recalc();
-			if (!ordered)
-			{
-				layoutBox.add(muted("Rooms found (order unknown):"));
-			}
+			status.setText(ordered ? "Raid scouted" : "Raid scouted · room order unknown");
+			status.setForeground(GOOD);
+
+			JPanel chips = new JPanel(new GridLayout(0, 2, 4, 4));
+			chips.setOpaque(false);
+			chips.setAlignmentX(LEFT_ALIGNMENT);
 			int i = 1;
 			for (RaidRoom room : rooms)
 			{
-				if (room.getType() == RoomType.START || room.getType() == RoomType.END || room.getType() == RoomType.EMPTY)
+				RoomType t = room.getType();
+				if (t == RoomType.START || t == RoomType.END || t == RoomType.EMPTY)
 				{
 					continue;
 				}
-				JLabel l = new JLabel((ordered ? i++ + ". " : "• ") + room.getName() + "  ·  " + room.getType().getName());
-				l.setForeground(dropsFrom(room) ? Color.WHITE : MUTED);
-				layoutBox.add(l);
+				boolean drops = !RoomDrops.forRoom(room).isEmpty();
+				chips.add(chip((ordered ? i++ + " " : "") + room.getName(), drops));
 			}
-
-			if (resources.getTotals().isEmpty())
-			{
-				dropsBox.add(muted("No potions drop in this layout."));
-			}
-			for (Map.Entry<String, RaidResources.Range> e : resources.getTotals().entrySet())
-			{
-				RaidResources.Range r = e.getValue();
-				String amount = r.min == r.max ? String.valueOf(r.min) : r.min + " – " + r.max;
-				dropsBox.add(row(e.getKey(), amount, Color.WHITE));
-			}
-			if (rooms.contains(RaidRoom.VANGUARDS))
-			{
-				dropsBox.add(muted("Vanguards: 1/3 chance of an overload."));
-			}
+			roomsBox.add(chips);
 		}
-
+		recalc();
 		revalidate();
 		repaint();
 	}
@@ -121,16 +136,16 @@ class CoxResourcePanel extends PluginPanel
 		}
 	}
 
-	private static boolean dropsFrom(RaidRoom room)
+	private JPanel buildPotionCard()
 	{
-		return !RoomDrops.forRoom(room).isEmpty();
-	}
+		JPanel c = card();
 
-	private JPanel buildInputs()
-	{
-		JPanel p = section();
-
-		p.add(row("Herblore level", levelSpinner));
+		JPanel lvl = new JPanel(new BorderLayout(6, 0));
+		lvl.setOpaque(false);
+		lvl.setAlignmentX(LEFT_ALIGNMENT);
+		lvl.add(plain("Herblore level", ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
+		lvl.add(levelSpinner, BorderLayout.EAST);
+		lvl.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
 		levelSpinner.addChangeListener(e ->
 		{
 			if (!settingLevel)
@@ -139,21 +154,77 @@ class CoxResourcePanel extends PluginPanel
 			}
 			recalc();
 		});
+		c.add(lvl);
+		c.add(Box.createVerticalStrut(8));
 
-		p.add(Box.createVerticalStrut(4));
-		p.add(sub("How many potions do you want?"));
-		for (CoxPotion pot : CoxPotion.values())
+		potionTable.setOpaque(false);
+		potionTable.setAlignmentX(LEFT_ALIGNMENT);
+		int row = 0;
+		addCell(header("Potion", SwingConstants.LEFT), 0, row, 1, null);
+		addCell(header("Raid", SwingConstants.CENTER), 1, row, 0, null);
+		addCell(header("Want", SwingConstants.CENTER), 2, row, 0, null);
+		addCell(header("Brew", SwingConstants.RIGHT), 3, row, 0, null);
+
+		for (CoxPotion p : CoxPotion.values())
 		{
-			JSpinner s = spinner(0, 0, 99);
-			s.addChangeListener(e -> recalc());
-			wantSpinners.put(pot, s);
-			p.add(row(pot.getDisplayName(), s));
+			row++;
+			Color bg = row % 2 == 0 ? ROW_ALT : null;
+
+			JLabel name = plain(p.getDisplayName(), Color.WHITE);
+			name.setToolTipText(tooltip(p));
+			nameLabels.put(p, name);
+
+			JLabel raid = plain("–", MUTED);
+			raid.setHorizontalAlignment(SwingConstants.CENTER);
+			raidLabels.put(p, raid);
+
+			JSpinner want = spinner(0, 0, MAX_WANT);
+			want.addChangeListener(e -> recalc());
+			wantSpinners.put(p, want);
+
+			JLabel brew = new JLabel("0");
+			brew.setFont(FontManager.getRunescapeBoldFont());
+			brew.setHorizontalAlignment(SwingConstants.RIGHT);
+			brewLabels.put(p, brew);
+
+			addCell(name, 0, row, 1, bg);
+			addCell(raid, 1, row, 0, bg);
+			addCell(want, 2, row, 0, bg);
+			addCell(brew, 3, row, 0, bg);
 		}
-		return p;
+		c.add(potionTable);
+		return c;
+	}
+
+	private void addCell(JComponent comp, int x, int y, double weight, Color bg)
+	{
+		JPanel cell = new JPanel(new BorderLayout());
+		cell.setBorder(new EmptyBorder(2, 3, 2, 3));
+		if (bg != null)
+		{
+			cell.setBackground(bg);
+		}
+		else
+		{
+			cell.setOpaque(false);
+		}
+		cell.add(comp, BorderLayout.CENTER);
+
+		GridBagConstraints g = new GridBagConstraints();
+		g.gridx = x;
+		g.gridy = y;
+		g.weightx = weight;
+		g.fill = GridBagConstraints.BOTH;
+		g.insets = new Insets(0, 0, 0, 0);
+		potionTable.add(cell, g);
 	}
 
 	private void recalc()
 	{
+		if (wantSpinners.isEmpty())
+		{
+			return;
+		}
 		int level = (Integer) levelSpinner.getValue();
 		Map<CoxPotion, Integer> want = new EnumMap<>(CoxPotion.class);
 		Map<CoxPotion, Integer> dropped = new EnumMap<>(CoxPotion.class);
@@ -164,128 +235,174 @@ class CoxResourcePanel extends PluginPanel
 		}
 		PotionCalculator.Plan plan = PotionCalculator.plan(want, dropped);
 
-		resultsBox.removeAll();
-		resultsBox.add(sub("You need to brew"));
-		boolean any = false;
+		boolean tooLow = false;
 		for (CoxPotion p : CoxPotion.values())
 		{
+			PotionTier tier = p.bestTier(level);
+			nameLabels.get(p).setText(shortName(p) + (tier == null ? "" : tier.getSuffix()));
+			nameLabels.get(p).setForeground(tier == null ? MUTED : Color.WHITE);
+
+			int min = dropped.get(p);
+			int max = resources == null ? 0 : resources.droppedMax(p);
+			JLabel raid = raidLabels.get(p);
+			raid.setText(max == 0 ? "–" : min == max ? String.valueOf(min) : min + "-" + max);
+			raid.setForeground(max == 0 ? MUTED : GOOD);
+			raid.setToolTipText(max == 0 ? null : "Guaranteed " + min + (max > min ? ", up to " + max : "") + " (+) from this raid");
+
 			int n = plan.getBrew().get(p);
+			JLabel brew = brewLabels.get(p);
+			brew.setText(String.valueOf(n));
+			if (n > 0 && tier == null)
+			{
+				tooLow = true;
+				brew.setForeground(BAD);
+				brew.setToolTipText("Needs Herblore " + p.getLevelMinus());
+			}
+			else
+			{
+				brew.setForeground(n > 0 ? ACCENT : MUTED);
+				brew.setToolTipText(null);
+			}
+		}
+
+		ingredientsBox.removeAll();
+		boolean any = false;
+		for (Ingredient ing : Ingredient.values())
+		{
+			int n = plan.getIngredients().getOrDefault(ing, 0);
 			if (n == 0)
 			{
 				continue;
 			}
 			any = true;
-			PotionTier tier = p.bestTier(level);
-			if (tier == null)
-			{
-				resultsBox.add(row(p.getDisplayName(), "needs lvl " + p.getLevelMinus(), BAD));
-			}
-			else
-			{
-				JPanel r = row(p.nameWithTier(tier), "x" + n, GOOD);
-				r.setToolTipText(p.getEffect() + tierLevels(p));
-				resultsBox.add(r);
-			}
+			JPanel r = new JPanel(new BorderLayout(6, 0));
+			r.setOpaque(false);
+			r.setAlignmentX(LEFT_ALIGNMENT);
+			r.setBorder(new EmptyBorder(2, 0, 2, 0));
+			r.add(plain(ing.getDisplayName(), ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
+			JLabel count = new JLabel(String.valueOf(n));
+			count.setFont(FontManager.getRunescapeBoldFont());
+			count.setForeground(Color.WHITE);
+			r.add(count, BorderLayout.EAST);
+			r.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+			ingredientsBox.add(r);
 		}
 		if (!any)
 		{
-			resultsBox.add(muted("Nothing. The raid drops cover it."));
+			ingredientsBox.add(small("Nothing to gather yet. Set how many potions you want.", MUTED));
 		}
 
-		resultsBox.add(Box.createVerticalStrut(8));
-		resultsBox.add(sub("Ingredients needed"));
-		if (plan.getIngredients().isEmpty())
+		notesBox.removeAll();
+		if (tooLow)
 		{
-			resultsBox.add(muted("None."));
+			notesBox.add(small("Red: your Herblore level is too low to brew it.", BAD));
 		}
-		for (Ingredient ing : Ingredient.values())
+		if (plan.getBrew().get(CoxPotion.OVERLOAD) > 0)
 		{
-			int n = plan.getIngredients().getOrDefault(ing, 0);
-			if (n > 0)
+			notesBox.add(small("Brew includes the elder, twisted and kodai for overloads.", MUTED));
+			if (CoxPotion.OVERLOAD.bestTier(level) == PotionTier.PLUS)
 			{
-				resultsBox.add(row(ing.getDisplayName(), "x" + n, Color.WHITE));
+				notesBox.add(small("Overload (+) needs (+) elder, twisted and kodai.", MUTED));
 			}
 		}
-
-		PotionTier ovl = CoxPotion.OVERLOAD.bestTier(level);
-		if (plan.getBrew().get(CoxPotion.OVERLOAD) > 0 && ovl == PotionTier.PLUS)
+		if (resources != null)
 		{
-			resultsBox.add(Box.createVerticalStrut(4));
-			resultsBox.add(muted("Overload (+) needs (+) elder, twisted, kodai."));
+			notesBox.add(small("Raid drops are (+). Chance drops aren't counted.", MUTED));
 		}
 
-		resultsBox.revalidate();
-		resultsBox.repaint();
+		revalidate();
+		repaint();
 	}
 
-	private static String tierLevels(CoxPotion p)
+	private static String shortName(CoxPotion p)
 	{
-		return "  (levels " + p.getLevelMinus() + " / " + p.getLevelNormal() + " / " + p.getLevelPlus() + ")";
+		switch (p)
+		{
+			case REVITALISATION:
+				return "Revite";
+			case PRAYER_ENHANCE:
+				return "Enhance";
+			case XERICS_AID:
+				return "Xeric's aid";
+			default:
+				return p.getDisplayName();
+		}
 	}
 
-	private static JPanel section()
+	private static String tooltip(CoxPotion p)
+	{
+		String recipe = p == CoxPotion.OVERLOAD
+			? "Noxifer + elder + twisted + kodai"
+			: p.getHerb().getDisplayName() + " + " + p.getSecondary().getDisplayName();
+		return "<html><b>" + p.getDisplayName() + "</b><br>" + p.getEffect() + "<br>" + recipe + "<br>Levels " + p.getLevelMinus() + " / "
+			+ p.getLevelNormal() + " / " + p.getLevelPlus() + "</html>";
+	}
+
+	private static JPanel card()
 	{
 		JPanel p = new JPanel();
 		p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-		p.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		p.setBorder(new EmptyBorder(6, 8, 6, 8));
+		p.setBackground(CARD);
+		p.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(0, 2, 0, 0, ACCENT.darker()),
+			new EmptyBorder(8, 8, 8, 8)));
 		p.setAlignmentX(Component.LEFT_ALIGNMENT);
 		return p;
 	}
 
-	private static JLabel header(String text)
+	private static JLabel heading(String text)
 	{
-		JLabel l = new JLabel(text);
-		l.setFont(FontManager.getRunescapeBoldFont());
-		l.setForeground(ColorScheme.BRAND_ORANGE);
-		l.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
-		l.setAlignmentX(Component.LEFT_ALIGNMENT);
-		return l;
-	}
-
-	private static JLabel sub(String text)
-	{
-		JLabel l = new JLabel(text);
+		JLabel l = new JLabel(text.toUpperCase());
 		l.setFont(FontManager.getRunescapeSmallFont());
-		l.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		l.setForeground(ACCENT);
+		l.setBorder(new EmptyBorder(0, 2, 4, 0));
 		l.setAlignmentX(Component.LEFT_ALIGNMENT);
 		return l;
 	}
 
-	private static JLabel muted(String text)
+	private static JLabel header(String text, int align)
 	{
 		JLabel l = new JLabel(text);
 		l.setFont(FontManager.getRunescapeSmallFont());
 		l.setForeground(MUTED);
+		l.setHorizontalAlignment(align);
+		return l;
+	}
+
+	private static JLabel small(String text, Color color)
+	{
+		JLabel l = new JLabel("<html><body style='width:" + TEXT_WIDTH + "px'>" + text + "</body></html>");
+		l.setFont(FontManager.getRunescapeSmallFont());
+		l.setForeground(color);
 		l.setAlignmentX(Component.LEFT_ALIGNMENT);
 		return l;
 	}
 
-	private static JPanel row(String left, String right, Color rightColor)
+	private static JLabel plain(String text, Color color)
 	{
-		JLabel r = new JLabel(right);
-		r.setForeground(rightColor);
-		return row(left, r);
+		JLabel l = new JLabel(text);
+		l.setFont(FontManager.getRunescapeSmallFont());
+		l.setForeground(color);
+		l.setAlignmentX(Component.LEFT_ALIGNMENT);
+		return l;
 	}
 
-	private static JPanel row(String left, Component right)
+	private static JLabel chip(String text, boolean highlight)
 	{
-		JPanel p = new JPanel(new BorderLayout(6, 0));
-		p.setOpaque(false);
-		p.setAlignmentX(Component.LEFT_ALIGNMENT);
-		p.setBorder(new EmptyBorder(1, 0, 1, 0));
-		JLabel l = new JLabel(left);
-		l.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-		p.add(l, BorderLayout.CENTER);
-		p.add(right, BorderLayout.EAST);
-		p.setMaximumSize(new Dimension(Integer.MAX_VALUE, right.getPreferredSize().height + 2));
-		return p;
+		JLabel l = new JLabel(text);
+		l.setFont(FontManager.getRunescapeSmallFont());
+		l.setOpaque(true);
+		l.setBackground(highlight ? new Color(0x3d4a2c) : ColorScheme.DARK_GRAY_COLOR);
+		l.setForeground(highlight ? Color.WHITE : MUTED);
+		l.setBorder(new EmptyBorder(2, 6, 2, 6));
+		l.setToolTipText(highlight ? "Drops potions" : null);
+		return l;
 	}
 
 	private static JSpinner spinner(int value, int min, int max)
 	{
 		JSpinner s = new JSpinner(new SpinnerNumberModel(value, min, max, 1));
-		s.setPreferredSize(new Dimension(64, 22));
+		s.setPreferredSize(new Dimension(56, 22));
 		return s;
 	}
 }

@@ -56,6 +56,13 @@ public class RaidResources
 		return r == null ? 0 : r.min;
 	}
 
+	/** most (+) drops of this potion, counting chance drops */
+	public int droppedMax(CoxPotion potion)
+	{
+		Range r = totals.get(potion.getDisplayName() + PotionTier.PLUS.getSuffix());
+		return r == null ? 0 : r.max;
+	}
+
 	public int min(Ingredient ingredient)
 	{
 		Range r = totals.get(ingredient.getDisplayName());
