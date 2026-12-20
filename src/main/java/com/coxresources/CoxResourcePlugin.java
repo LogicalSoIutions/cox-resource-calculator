@@ -1,5 +1,6 @@
 package com.coxresources;
 
+import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +26,8 @@ import net.runelite.client.plugins.raids.events.RaidReset;
 import net.runelite.client.plugins.raids.solver.Room;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
-import net.runelite.client.util.ImageUtil;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.events.ConfigChanged;
 
 @Slf4j
 @PluginDescriptor(
@@ -47,6 +49,30 @@ public class CoxResourcePlugin extends Plugin
 	@Inject
 	private PluginManager pluginManager;
 
+	@Inject
+	private CoxResourceConfig config;
+
+	@Provides
+	CoxResourceConfig provideConfig(ConfigManager manager)
+	{
+		return manager.getConfig(CoxResourceConfig.class);
+	}
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (CoxResourceConfig.GROUP.equals(event.getGroup()))
+		{
+			SwingUtilities.invokeLater(() ->
+			{
+				if (panel != null)
+				{
+					panel.setColorRooms(config.colorRooms());
+				}
+			});
+		}
+	}
+
 	private CoxResourcePanel panel;
 	private List<Floor> shownFloors;
 	private boolean shownCm;
@@ -59,6 +85,7 @@ public class CoxResourcePlugin extends Plugin
 	protected void startUp()
 	{
 		panel = new CoxResourcePanel();
+		panel.setColorRooms(config.colorRooms());
 		navButton = NavigationButton.builder()
 			.tooltip("CoX Resource Calculator")
 			.icon(icon())
@@ -306,19 +333,12 @@ public class CoxResourcePlugin extends Plugin
 
 	private static BufferedImage icon()
 	{
-		try
-		{
-			return ImageUtil.loadImageResource(CoxResourcePlugin.class, "icon.png");
-		}
-		catch (Exception e)
-		{
-			BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-			java.awt.Graphics2D g = img.createGraphics();
-			g.setColor(new java.awt.Color(0x8fbc5a));
-			g.fillOval(3, 5, 10, 10);
-			g.fillRect(6, 1, 4, 5);
-			g.dispose();
-			return img;
-		}
+		BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		java.awt.Graphics2D g = img.createGraphics();
+		g.setColor(new java.awt.Color(0x8fbc5a));
+		g.fillOval(3, 5, 10, 10);
+		g.fillRect(6, 1, 4, 5);
+		g.dispose();
+		return img;
 	}
 }

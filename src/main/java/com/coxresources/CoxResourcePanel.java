@@ -37,6 +37,9 @@ class CoxResourcePanel extends PluginPanel
 	private static final Color ROW_ALT = new Color(0x2a2a2a);
 
 	private final JLabel status = new JLabel();
+	private boolean colorRooms = true;
+	private List<Floor> currentFloors;
+	private boolean currentCm;
 	private final JPanel roomsBox = card();
 	private final JPanel potionTable = new JPanel(new GridBagLayout());
 	private final JPanel ingredientsBox = card();
@@ -81,8 +84,19 @@ class CoxResourcePanel extends PluginPanel
 		setRaid(null, false);
 	}
 
+	void setColorRooms(boolean enabled)
+	{
+		if (colorRooms != enabled)
+		{
+			colorRooms = enabled;
+			setRaid(currentFloors, currentCm);
+		}
+	}
+
 	void setRaid(List<Floor> floors, boolean challengeMode)
 	{
+		currentFloors = floors;
+		currentCm = challengeMode;
 		roomsBox.removeAll();
 		if (floors == null || floors.isEmpty())
 		{
@@ -368,7 +382,7 @@ class CoxResourcePanel extends PluginPanel
 		return l;
 	}
 
-	private static JLabel chip(String text, RaidRoom room)
+	private JLabel chip(String text, RaidRoom room)
 	{
 		JLabel l = new JLabel(text);
 		l.setFont(FontManager.getRunescapeSmallFont());
@@ -395,7 +409,7 @@ class CoxResourcePanel extends PluginPanel
 			background = new Color(0x2d455d);
 			tooltip = "No potion or seed drops";
 		}
-		l.setBackground(background);
+		l.setBackground(colorRooms ? background : ColorScheme.DARK_GRAY_COLOR);
 		l.setForeground(Color.WHITE);
 		l.setBorder(new EmptyBorder(2, 6, 2, 6));
 		l.setToolTipText(tooltip);
