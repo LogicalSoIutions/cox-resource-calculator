@@ -14,11 +14,9 @@ import net.runelite.api.events.StatChanged;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
-import net.runelite.client.plugins.PluginDependency;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.raids.Raid;
 import net.runelite.client.plugins.raids.RaidRoom;
-import net.runelite.client.plugins.raids.RaidsPlugin;
 import net.runelite.client.plugins.raids.events.RaidReset;
 import net.runelite.client.plugins.raids.events.RaidScouted;
 import net.runelite.client.plugins.raids.solver.Room;
@@ -32,7 +30,6 @@ import net.runelite.client.util.ImageUtil;
 	description = "Reads your Chambers of Xeric layout, shows the potion ingredients it gives and works out what you can brew",
 	tags = {"cox", "raids", "chambers", "xeric", "herblore", "potions", "overload"}
 )
-@PluginDependency(RaidsPlugin.class)
 public class CoxResourcePlugin extends Plugin
 {
 	@Inject
