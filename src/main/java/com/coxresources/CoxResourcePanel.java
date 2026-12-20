@@ -103,7 +103,11 @@ class CoxResourcePanel extends PluginPanel
 			}
 			if (rooms.contains(RaidRoom.SCAVENGERS))
 			{
-				dropsBox.add(muted("Scavenger amounts are chance drops."));
+				dropsBox.add(Box.createVerticalStrut(4));
+				dropsBox.add(sub("Per scavenger kill (respawns)"));
+				int pct = (int) Math.round(RoomDrops.SCAV_SECONDARY_CHANCE * 100);
+				dropsBox.add(muted(pct + "% chance of all three:"));
+				dropsBox.add(muted("3–11 stinkhorn, 5–14 juice, 3–6 cicely"));
 			}
 			if (rooms.contains(RaidRoom.VANGUARDS))
 			{

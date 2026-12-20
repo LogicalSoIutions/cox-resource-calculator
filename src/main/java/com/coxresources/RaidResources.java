@@ -36,6 +36,16 @@ public class RaidResources
 				r.max += drop.getMax();
 			}
 		}
+		Map<String, Range> sorted = new LinkedHashMap<>();
+		for (String item : RoomDrops.ORDER)
+		{
+			if (res.totals.containsKey(item))
+			{
+				sorted.put(item, res.totals.get(item));
+			}
+		}
+		res.totals.clear();
+		res.totals.putAll(sorted);
 		return res;
 	}
 
