@@ -8,7 +8,7 @@ import net.runelite.client.plugins.raids.RaidRoom;
 
 /**
  * Totals of what a raid layout gives. Guaranteed drops count toward min and max;
- * chance-based drops (scavengers, vanguards) only toward max.
+ * chance-based drops (the Vanguards overload) only toward max.
  */
 @Getter
 public class RaidResources
