@@ -116,7 +116,9 @@ class CoxResourcePanel extends PluginPanel
 				for (RaidRoom room : floor.getRooms())
 				{
 					boolean drops = !RoomDrops.forRoom(room).isEmpty();
-					chips.add(chip((floor.isOrdered() ? i++ + ". " : "") + room.getName(), drops));
+					String name = room == RaidRoom.UNKNOWN_COMBAT ? "? Combat"
+						: room == RaidRoom.UNKNOWN_PUZZLE ? "? Puzzle" : room.getName();
+					chips.add(chip((floor.isOrdered() ? i++ + ". " : "") + name, drops));
 				}
 				roomsBox.add(chips);
 			}

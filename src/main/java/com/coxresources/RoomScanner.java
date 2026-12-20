@@ -37,7 +37,7 @@ final class RoomScanner
 	 * Then it orders each floor by finding the path from its start room to its end room,
 	 * using the walls between rooms when more than one path fits.
 	 */
-	static List<Floor> scan(Client client)
+	static List<Floor> scan(Client client, StringBuilder trace)
 	{
 		Scene scene = client.getScene();
 		int[][][] chunks = client.getInstanceTemplateChunks();
@@ -96,10 +96,25 @@ final class RoomScanner
 		}
 
 		CollisionData[] collision = client.getCollisionMaps();
+		trace.append(" lobby=").append(lobbyIndex).append(" slots=").append(java.util.Arrays.toString(slots));
+		trace.append(" edges=");
+		for (int i = 0; i < slots.length; i++)
+		{
+			for (int step : new int[]{1, PER_ROW})
+			{
+				if (step == 1 ? i % PER_ROW == PER_ROW - 1 : i % PER_PLANE >= PER_ROW)
+				{
+					continue;
+				}
+				trace.append(i).append('-').append(i + step).append(':')
+					.append(connection(i, i + step, collision, slotX, slotY)).append(' ');
+			}
+		}
 		List<Floor> out = new ArrayList<>();
 		for (int floor = 0; floor < 2; floor++)
 		{
 			List<Integer> path = solveFloor(slots, floor * PER_PLANE, collision, slotX, slotY);
+			trace.append(" path").append(floor + 1).append('=').append(path);
 			boolean ordered = path != null;
 			if (path == null)
 			{

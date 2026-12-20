@@ -50,6 +50,8 @@ public class CoxResourcePlugin extends Plugin
 	private CoxResourcePanel panel;
 	private List<Floor> shownFloors;
 	private boolean shownCm;
+	private String lastScout;
+	private Raid loggedRaid;
 	private boolean wasInRaid;
 	private NavigationButton navButton;
 
@@ -104,14 +106,38 @@ public class CoxResourcePlugin extends Plugin
 		}
 
 		Raid raid = currentRaid();
-		List<Floor> floors = raid != null && raid.getLayout() != null
-			? splitFloors(orderedRooms(raid))
-			// Raids plugin couldn't solve this layout; find the rooms ourselves
-			: RoomScanner.scan(client);
+		boolean solved = raid != null && raid.getLayout() != null;
+		List<Floor> floors = solved ? splitFloors(orderedRooms(raid)) : null;
+		if (solved && raid == loggedRaid && floors.equals(shownFloors))
+		{
+			return;
+		}
 
+		StringBuilder trace = new StringBuilder();
+		List<Floor> scan = RoomScanner.scan(client, trace);
+		if (solved)
+		{
+			trace.append(" RuneLite=").append(raid.getLayout().toCode()).append(" positions=");
+			for (Room room : raid.getLayout().getRooms())
+			{
+				trace.append(room.getPosition()).append(' ');
+			}
+		}
+		else
+		{
+			floors = scan;
+			trace.append(" RuneLite=unavailable");
+		}
 		if (ChallengeMode.matchesFullRaid(floors))
 		{
 			floors = ChallengeMode.FLOORS;
+		}
+		String snapshot = trace.append(" scan=").append(scan).append(" candidate=").append(floors).toString();
+		if (!snapshot.equals(lastScout) || raid != loggedRaid)
+		{
+			log.info("CoX scout {}", snapshot);
+			lastScout = snapshot;
+			loggedRaid = raid;
 		}
 
 		if (floors.isEmpty() || worseThanShown(floors))
@@ -148,7 +174,7 @@ public class CoxResourcePlugin extends Plugin
 	}
 
 	/** splits the Raids plugin's ordered rooms into floors at each end room */
-	private static List<Floor> splitFloors(List<RaidRoom> rooms)
+	static List<Floor> splitFloors(List<RaidRoom> rooms)
 	{
 		List<Floor> floors = new ArrayList<>();
 		List<RaidRoom> cur = new ArrayList<>();
@@ -188,6 +214,15 @@ public class CoxResourcePlugin extends Plugin
 
 	private void showFloors(List<Floor> floors, boolean cm)
 	{
+		if (floors == null || cm)
+		{
+			lastScout = null;
+			loggedRaid = null;
+		}
+		else
+		{
+			log.info("CoX scout displayed {}", floors);
+		}
 		shownFloors = floors;
 		shownCm = cm;
 		SwingUtilities.invokeLater(() ->
@@ -205,6 +240,8 @@ public class CoxResourcePlugin extends Plugin
 		clientToolbar.removeNavigation(navButton);
 		panel = null;
 		navButton = null;
+		lastScout = null;
+		loggedRaid = null;
 		shownFloors = null;
 		shownCm = false;
 		wasInRaid = false;
