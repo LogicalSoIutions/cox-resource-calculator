@@ -17,8 +17,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JSpinner;
-import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.plugins.raids.RaidRoom;
@@ -44,8 +42,8 @@ class CoxResourcePanel extends PluginPanel
 	private final JPanel ingredientsBox = card();
 	private final JPanel notesBox = new JPanel();
 
-	private final JSpinner levelSpinner = spinner(1, 1, 99);
-	private final Map<CoxPotion, JSpinner> wantSpinners = new EnumMap<>(CoxPotion.class);
+	private final NumberField levelSpinner = new NumberField(1, 1, 99, this::onLevelEdited);
+	private final Map<CoxPotion, NumberField> wantSpinners = new EnumMap<>(CoxPotion.class);
 	private final Map<CoxPotion, JLabel> nameLabels = new EnumMap<>(CoxPotion.class);
 	private final Map<CoxPotion, JLabel> raidLabels = new EnumMap<>(CoxPotion.class);
 	private final Map<CoxPotion, JLabel> brewLabels = new EnumMap<>(CoxPotion.class);
@@ -117,13 +115,22 @@ class CoxResourcePanel extends PluginPanel
 					continue;
 				}
 				boolean drops = !RoomDrops.forRoom(room).isEmpty();
-				chips.add(chip((ordered ? i++ + " " : "") + room.getName(), drops));
+				chips.add(chip((ordered ? i++ + ". " : "") + room.getName(), drops));
 			}
 			roomsBox.add(chips);
 		}
 		recalc();
 		revalidate();
 		repaint();
+	}
+
+	private void onLevelEdited()
+	{
+		if (!settingLevel)
+		{
+			levelEdited = true;
+		}
+		recalc();
 	}
 
 	void setDetectedHerbloreLevel(int level)
@@ -146,14 +153,6 @@ class CoxResourcePanel extends PluginPanel
 		lvl.add(plain("Herblore level", ColorScheme.LIGHT_GRAY_COLOR), BorderLayout.CENTER);
 		lvl.add(levelSpinner, BorderLayout.EAST);
 		lvl.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
-		levelSpinner.addChangeListener(e ->
-		{
-			if (!settingLevel)
-			{
-				levelEdited = true;
-			}
-			recalc();
-		});
 		c.add(lvl);
 		c.add(Box.createVerticalStrut(8));
 
@@ -178,8 +177,7 @@ class CoxResourcePanel extends PluginPanel
 			raid.setHorizontalAlignment(SwingConstants.CENTER);
 			raidLabels.put(p, raid);
 
-			JSpinner want = spinner(0, 0, MAX_WANT);
-			want.addChangeListener(e -> recalc());
+			NumberField want = new NumberField(0, 0, MAX_WANT, this::recalc);
 			wantSpinners.put(p, want);
 
 			JLabel brew = new JLabel("0");
@@ -225,12 +223,12 @@ class CoxResourcePanel extends PluginPanel
 		{
 			return;
 		}
-		int level = (Integer) levelSpinner.getValue();
+		int level = levelSpinner.getValue();
 		Map<CoxPotion, Integer> want = new EnumMap<>(CoxPotion.class);
 		Map<CoxPotion, Integer> dropped = new EnumMap<>(CoxPotion.class);
 		for (CoxPotion p : CoxPotion.values())
 		{
-			want.put(p, (Integer) wantSpinners.get(p).getValue());
+			want.put(p, wantSpinners.get(p).getValue());
 			dropped.put(p, resources == null ? 0 : resources.dropped(p));
 		}
 		PotionCalculator.Plan plan = PotionCalculator.plan(want, dropped);
@@ -397,12 +395,5 @@ class CoxResourcePanel extends PluginPanel
 		l.setBorder(new EmptyBorder(2, 6, 2, 6));
 		l.setToolTipText(highlight ? "Drops potions" : null);
 		return l;
-	}
-
-	private static JSpinner spinner(int value, int min, int max)
-	{
-		JSpinner s = new JSpinner(new SpinnerNumberModel(value, min, max, 1));
-		s.setPreferredSize(new Dimension(56, 22));
-		return s;
 	}
 }

@@ -30,3 +30,4 @@ tasks.withType(JavaCompile) {
     options.encoding = 'UTF-8'
     options.release.set(11)
 }
+test { systemProperty 'java.awt.headless', 'true'; if (System.getProperty('out')) systemProperty 'out', System.getProperty('out') }

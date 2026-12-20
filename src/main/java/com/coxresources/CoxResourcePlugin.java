@@ -106,10 +106,18 @@ public class CoxResourcePlugin extends Plugin
 		}
 
 		// Raids plugin couldn't solve this layout; find the rooms ourselves
-		List<RaidRoom> rooms = RoomScanner.scan(client);
-		if (!rooms.isEmpty() && (shownOrdered || !rooms.equals(shownRooms)))
+		RoomScanner.Result scan = RoomScanner.scan(client);
+		List<RaidRoom> rooms = scan.getRooms();
+		if (rooms.isEmpty() || (shownOrdered && !scan.isOrdered() && shownRooms != null
+			&& shownRooms.size() == rooms.size() && shownRooms.containsAll(rooms)))
 		{
-			showRooms(rooms, false);
+			// nothing loaded, or same rooms with less known: keep what we showed
+			return;
+		}
+		if (!rooms.equals(shownRooms) || scan.isOrdered() != shownOrdered)
+		{
+			shownRaid = null;
+			showRooms(rooms, scan.isOrdered());
 		}
 	}
 
